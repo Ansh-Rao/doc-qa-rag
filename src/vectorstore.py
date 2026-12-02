@@ -41,6 +41,12 @@ def add_chunks(chunks):
     return len(chunks)
 
 
+def list_sources():
+    """Return the file names of all PDFs stored in the database."""
+    data = get_collection().get(include=["metadatas"])
+    return sorted({m["source"] for m in data["metadatas"]})
+
+
 if __name__ == "__main__":
     import sys
     from src.loader import load_pdf

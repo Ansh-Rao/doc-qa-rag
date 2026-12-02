@@ -1,14 +1,54 @@
+import re
+from collections import Counter
 from pathlib import Path
 from pypdf import PdfReader
+
+
+def normalize(line):
+    """Make lines comparable: lowercase, and replace digits so
+    'Page 3' and 'Page 4' look the same."""
+    return re.sub(r"\d+", "#", line.strip().lower())
+
+
+def find_repeated_lines(page_texts, min_share=0.4):
+    """Lines that appear on at least 40% of pages are headers/footers."""
+    if len(page_texts) < 4:  # too few pages to judge
+        return set()
+    counts = Counter()
+    for text in page_texts:
+        lines = {normalize(l) for l in text.splitlines() if l.strip()}
+        counts.update(lines)
+    limit = len(page_texts) * min_share
+    return {line for line, n in counts.items() if n >= limit}
+
+
+def looks_like_contents(text):
+    """A contents page is full of dotted leaders ('. . . .') or 'Contents' title."""
+    dotted = len(re.findall(r"(\.\s*){5,}", text))
+    first_line = text.strip().splitlines()[0].lower() if text.strip() else ""
+    return dotted >= 5 or first_line in {"contents", "table of contents"}
+
+
+def clean(text, repeated):
+    kept = [l for l in text.splitlines() if normalize(l) not in repeated]
+    text = "\n".join(kept)
+    text = re.sub(r"(\.\s*){3,}", " ", text)   # remove dotted lines
+    text = re.sub(r"\n{3,}", "\n\n", text)     # collapse blank lines
+    return text.strip()
 
 
 def load_pdf(path):
     """Read a PDF and return a list of pages: [{source, page, text}, ...]"""
     reader = PdfReader(path)
+    raw = [page.extract_text() or "" for page in reader.pages]
+    repeated = find_repeated_lines(raw)
+
     pages = []
-    for number, page in enumerate(reader.pages, start=1):
-        text = (page.extract_text() or "").strip()
-        if text:  # skip blank pages
+    for number, text in enumerate(raw, start=1):
+        if looks_like_contents(text):
+            continue
+        text = clean(text, repeated)
+        if text:
             pages.append({
                 "source": Path(path).name,
                 "page": number,

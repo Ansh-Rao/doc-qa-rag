@@ -1,9 +1,10 @@
 from src.vectorstore import get_model, get_collection
 
 
-def retrieve(question, top_k=4):
+def retrieve(question, top_k=8, source=None):
     """Find the chunks most similar in meaning to the question.
 
+    source: optional PDF file name. If given, search only that file.
     Returns: [{text, source, page, score}, ...] best match first.
     """
     collection = get_collection()
@@ -12,10 +13,14 @@ def retrieve(question, top_k=4):
 
     question_embedding = get_model().encode([question]).tolist()
 
-    results = collection.query(
-        query_embeddings=question_embedding,
-        n_results=min(top_k, collection.count()),
-    )
+    query = {
+        "query_embeddings": question_embedding,
+        "n_results": min(top_k, collection.count()),
+    }
+    if source:
+        query["where"] = {"source": source}   # filter by file
+
+    results = collection.query(**query)
 
     hits = []
     for text, meta, distance in zip(
