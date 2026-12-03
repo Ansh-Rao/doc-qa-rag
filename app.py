@@ -4,7 +4,7 @@ import streamlit as st
 
 from src.chunker import chunk_pages
 from src.generator import stream_answer
-from src.loader import load_pdf
+from src.loader import load_document
 from src.vectorstore import add_chunks, list_sources
 
 DATA_DIR = Path("data")
@@ -18,16 +18,16 @@ if "messages" not in st.session_state:
 
 # ---------- Sidebar: upload and choose a document ----------
 with st.sidebar:
-    st.header("1. Add a PDF")
-    uploaded = st.file_uploader("Upload a PDF", type="pdf")
+    st.header("1. Add a document")
+    uploaded = st.file_uploader("Upload a PDF or TXT file", type=["pdf", "txt"])
 
-    if uploaded and st.button("Process PDF"):
+    if uploaded and st.button("Process file"):
         name = Path(uploaded.name).name          # strip any folder parts
         path = DATA_DIR / name
         path.write_bytes(uploaded.getbuffer())   # save the file in data/
 
         with st.spinner("Reading and indexing... (first time can be slow)"):
-            pages = load_pdf(str(path))
+            pages = load_document(str(path))
             if not pages:
                 st.error("No text found. This may be a scanned PDF.")
             else:
@@ -63,7 +63,7 @@ if question:
 
     with st.chat_message("assistant"):
         if not sources:
-            answer, hits = "Please upload and process a PDF first.", []
+            answer, hits = "Please upload and process a file first.", []
             st.markdown(answer)
         else:
             pieces, hits = stream_answer(question, source=source)

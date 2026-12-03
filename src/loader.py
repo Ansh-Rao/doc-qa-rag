@@ -3,6 +3,8 @@ from collections import Counter
 from pathlib import Path
 from pypdf import PdfReader
 
+SECTION_SIZE = 3000   # characters per "page" for text files
+
 
 def normalize(line):
     """Make lines comparable: lowercase, and replace digits so
@@ -57,10 +59,46 @@ def load_pdf(path):
     return pages
 
 
+def split_sections(text, size=SECTION_SIZE):
+    """Cut text into sections of about `size` characters, at paragraph breaks."""
+    sections, current = [], ""
+    for paragraph in re.split(r"\n\s*\n", text):
+        paragraph = paragraph.strip()
+        if not paragraph:
+            continue
+        if current and len(current) + len(paragraph) + 2 > size:
+            sections.append(current)
+            current = ""
+        current = f"{current}\n\n{paragraph}" if current else paragraph
+    if current:
+        sections.append(current)
+    return sections
+
+
+def load_txt(path):
+    """Read a text file and return it as numbered sections, like pages."""
+    text = Path(path).read_text(encoding="utf-8", errors="ignore")
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    return [
+        {"source": Path(path).name, "page": number, "text": section}
+        for number, section in enumerate(split_sections(text), start=1)
+    ]
+
+
+def load_document(path):
+    """Pick the right loader based on the file extension."""
+    suffix = Path(path).suffix.lower()
+    if suffix == ".pdf":
+        return load_pdf(path)
+    if suffix == ".txt":
+        return load_txt(path)
+    raise ValueError(f"Unsupported file type: {suffix}")
+
+
 if __name__ == "__main__":
     import sys
 
-    pages = load_pdf(sys.argv[1])
+    pages = load_document(sys.argv[1])
     print(f"Loaded {len(pages)} pages")
     print("--- Page 1 preview ---")
     print(pages[0]["text"][:500])
