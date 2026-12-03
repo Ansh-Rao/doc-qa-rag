@@ -3,7 +3,7 @@ from pathlib import Path
 import streamlit as st
 
 from src.chunker import chunk_pages
-from src.generator import answer_question
+from src.generator import stream_answer
 from src.loader import load_pdf
 from src.vectorstore import add_chunks, list_sources
 
@@ -64,10 +64,10 @@ if question:
     with st.chat_message("assistant"):
         if not sources:
             answer, hits = "Please upload and process a PDF first.", []
+            st.markdown(answer)
         else:
-            with st.spinner("Thinking..."):
-                answer, hits = answer_question(question, source=source)
-        st.markdown(answer)
+            pieces, hits = stream_answer(question, source=source)
+            answer = st.write_stream(pieces)
 
     st.session_state.messages.append(
         {"role": "assistant", "content": answer, "sources": hits}
